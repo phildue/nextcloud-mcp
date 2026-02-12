@@ -2,7 +2,8 @@ import os
 
 import respx
 
-from src.server import CreateEventArgs, create_calendar_event
+from src.tools.models import CreateEventArgs
+from src.tools.create_event import create_calendar_event
 
 
 def test_create_calendar_event_requests() -> None:
