@@ -1,44 +1,41 @@
 # test_notes.py
 
+import requests
 import pytest
+from unittest.mock import patch
 from src.tools.create_note import CreateNoteTool
-from src.tools.list_events import ListEventsTool
-from src.tools.delete_event import DeleteEventTool
-from .common import NextcloudClientStub
 
-def test_create_and_list_notes():
-    """Test to create a note and verify it's listed"""
-    client = NextcloudClientStub()
-    create_tool = CreateNoteTool(client)
-    list_tool = ListEventsTool(client)
+@pytest.fixture
+def nextcloud_client():
+    """Fixture to instantiate the CreateNoteTool."""
+    return CreateNoteTool(base_url="https://example.nextcloud.com", username="testuser", password="testpassword")
 
-    # Create a note
-    note_title = "Test Note"
-    note_content = "This is a test note."
-    response = create_tool.create_note(note_title, note_content)
+def test_create_note_success(nextcloud_client):
+    """Test successful creation of a note."""
+    with patch("src.tools.create_note.requests.post") as mock_post:
+        # Mock successful response
+        mock_post.return_value.status_code = 201
+        mock_post.return_value.json.return_value = {"id": "12345"}
 
-    assert response['success'] is True
-    assert 'note_id' in response
+        response = nextcloud_client.handle({"note_title": "Test Note", "note_content": "This is a test note."})
+        assert response["success"] is True
+        assert response["note_id"] == "12345"
+        assert response["message"] == "Note created successfully."
 
-    # List notes and find created note
-    notes = list_tool.list_events()
-    note_ids = [note['id'] for note in notes]
-    assert response['note_id'] in note_ids
+def test_create_note_failure(nextcloud_client):
+    """Test failure to create a note due to bad request."""
+    with patch("src.tools.create_note.requests.post") as mock_post:
+        # Mock failed response
+        mock_post.return_value.status_code = 400
+        mock_post.return_value.text = "Bad Request"
 
-def test_create_and_delete_note():
-    """Test to create and delete a note"""
-    client = NextcloudClientStub()
-    create_tool = CreateNoteTool(client)
-    delete_tool = DeleteEventTool(client)
+        response = nextcloud_client.handle({"note_title": "", "note_content": "This is a test note."})
+        assert response["success"] is False
+        assert "Failed to create note" in response["message"]
 
-    # Create a note
-    note_title = "Note for Deletion"
-    note_content = "This note will be deleted."
-    create_response = create_tool.create_note(note_title, note_content)
-
-    assert create_response['success'] is True
-    note_id = create_response['note_id']
-
-    # Delete the note
-    delete_response = delete_tool.delete_event(note_id)
-    assert delete_response['success'] is True
+def test_create_note_error(nextcloud_client):
+    """Test error handling when an exception is raised."""
+    with patch("src.tools.create_note.requests.post", side_effect=Exception("Connection error")):
+        response = nextcloud_client.handle({"note_title": "Test Note", "note_content": "This is a test note."})
+        assert response["success"] is False
+        assert "Error occurred: Connection error" in response["message"]
