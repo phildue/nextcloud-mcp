@@ -1,6 +1,7 @@
 # Environment variables
 .env
 .env.local
+nextcloud.config.json
 
 # Python
 __pycache__/

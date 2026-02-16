@@ -1,0 +1,5 @@
+{
+    "base_url": "http://nextcloud:8080",
+    "default_timezone": "UTC",
+    "user_app_passwords": {}
+}

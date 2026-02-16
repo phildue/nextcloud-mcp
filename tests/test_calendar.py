@@ -1,4 +1,3 @@
-import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -7,12 +6,25 @@ from src.tools.models import CreateEventArgs, ListEventsArgs, DeleteEventArgs
 from src.tools.create_event import create_calendar_event
 from src.tools.list_events import list_calendar_events
 from src.tools.delete_event import delete_calendar_event
+from src.tools.common import load_config
+
+
+def _get_test_username() -> str:
+    config = load_config()
+    if config.default_username and config.default_app_password:
+        return config.default_username
+    if config.user_app_passwords:
+        return next(iter(config.user_app_passwords.keys()))
+    raise RuntimeError("No credentials configured in nextcloud.config.json")
 
 
 @pytest.mark.integration
 def test_create_and_list_calendar_events() -> None:
-    if not os.getenv("NEXTCLOUD_URL"):
-        pytest.skip("NEXTCLOUD_URL not set")
+    try:
+        username = _get_test_username()
+    except RuntimeError:
+        pytest.skip("Nextcloud credentials not set in nextcloud.config.json")
+        return
 
     calendar_name = "Family"
     start_dt = datetime.now(timezone.utc).replace(hour=10, minute=0, second=0, microsecond=0)
@@ -22,7 +34,7 @@ def test_create_and_list_calendar_events() -> None:
 
     # Create event
     create_args = CreateEventArgs(
-        nextcloud_username=os.getenv("TEST_NEXTCLOUD_USERNAME"),
+        nextcloud_username=username,
         calendar_name=calendar_name,
         title=event_title,
         start=start_dt.isoformat(),
@@ -38,7 +50,7 @@ def test_create_and_list_calendar_events() -> None:
 
     # List events
     list_args = ListEventsArgs(
-        nextcloud_username=os.getenv("TEST_NEXTCLOUD_USERNAME"),
+        nextcloud_username=username,
         calendar_name=calendar_name,
         limit=100,
     )
@@ -70,7 +82,7 @@ def test_create_and_list_calendar_events() -> None:
 
     # Delete the event
     delete_args = DeleteEventArgs(
-        nextcloud_username=os.getenv("TEST_NEXTCLOUD_USERNAME"),
+        nextcloud_username=username,
         calendar_name=calendar_name,
         event_uid=created_event_uid,
     )

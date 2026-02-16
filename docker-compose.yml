@@ -2,13 +2,6 @@ services:
   nextcloud-mcp:
     build: .
     container_name: nextcloud-mcp
-    env_file:
-      - .env
-    environment:
-      NEXTCLOUD_URL: "${NEXTCLOUD_URL}"
-      NEXTCLOUD_USERNAME: "${NEXTCLOUD_USERNAME}"
-      NEXTCLOUD_APP_PASSWORD: "${NEXTCLOUD_APP_PASSWORD}"
-      NEXTCLOUD_USER_APP_PASSWORDS: "${NEXTCLOUD_USER_APP_PASSWORDS}"
-      DEFAULT_TIMEZONE: "${DEFAULT_TIMEZONE:-UTC}"
     volumes:
       - ./src:/app/src
+      - ./nextcloud.config.json:/app/nextcloud.config.json:ro
