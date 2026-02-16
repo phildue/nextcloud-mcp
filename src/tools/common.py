@@ -25,34 +25,38 @@ class NextcloudConfig:
 def load_config() -> NextcloudConfig:
     import json
 
-    base_url = os.getenv("NEXTCLOUD_URL")
-    app_password = os.getenv("NEXTCLOUD_APP_PASSWORD")
-    username = os.getenv("NEXTCLOUD_USERNAME")
-    default_timezone = os.getenv("DEFAULT_TIMEZONE", "UTC")
-    user_passwords_raw = os.getenv("NEXTCLOUD_USER_APP_PASSWORDS", "{}")
-
-    missing = [
-        name
-        for name, value in [
-            ("NEXTCLOUD_URL", base_url),
-            ("NEXTCLOUD_USERNAME", username),
-            ("NEXTCLOUD_APP_PASSWORD", app_password),
-        ]
-        if not value
-    ]
-    if missing and not user_passwords_raw.strip().strip("{}").strip():
+    config_path = os.path.join(os.getcwd(), "nextcloud.config.json")
+    if not os.path.exists(config_path):
         raise RuntimeError(
-            "Missing NEXTCLOUD_USERNAME/NEXTCLOUD_APP_PASSWORD and no "
-            "NEXTCLOUD_USER_APP_PASSWORDS mapping provided."
+            "Missing nextcloud.config.json. Create it from nextcloud.config.example.json."
         )
 
     try:
-        user_app_passwords = json.loads(user_passwords_raw) if user_passwords_raw else {}
+        with open(config_path, "r", encoding="utf-8") as handle:
+            config_data = json.load(handle)
     except json.JSONDecodeError as exc:
-        raise RuntimeError("NEXTCLOUD_USER_APP_PASSWORDS must be valid JSON") from exc
+        raise RuntimeError("Invalid JSON in nextcloud.config.json") from exc
+
+    if not isinstance(config_data, dict):
+        raise RuntimeError("Config file must contain a JSON object")
+
+    base_url = config_data.get("base_url")
+    app_password = config_data.get("default_app_password")
+    username = config_data.get("default_username")
+    default_timezone = config_data.get("default_timezone", "UTC")
+    user_app_passwords = config_data.get("user_app_passwords", {})
+
+    if not base_url:
+        raise RuntimeError("Missing base_url in nextcloud.config.json")
+
+    missing_defaults = not (username and app_password)
+    if missing_defaults and not user_app_passwords:
+        raise RuntimeError(
+            "Missing default_username/default_app_password and no user_app_passwords mapping provided."
+        )
 
     if not isinstance(user_app_passwords, dict):
-        raise RuntimeError("NEXTCLOUD_USER_APP_PASSWORDS must be a JSON object")
+        raise RuntimeError("user_app_passwords must be a JSON object")
 
     if username is not None and app_password is None:
         raise RuntimeError("NEXTCLOUD_APP_PASSWORD is required when using NEXTCLOUD_USERNAME")

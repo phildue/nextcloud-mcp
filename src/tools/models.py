@@ -58,3 +58,27 @@ class DeleteEventArgs(BaseModel):
     calendar_name: str = Field(..., description="Display name of the calendar")
     event_uid: str = Field(..., description="UID of the event to delete")
 
+
+class DeleteNoteArgs(BaseModel):
+    nextcloud_username: str | None = Field(
+        None, description="Nextcloud username (optional when default is set)"
+    )
+    note_id: str = Field(..., description="ID of the note to delete")
+
+
+class CreateNoteArgs(BaseModel):
+    nextcloud_username: str | None = Field(
+        None, description="Nextcloud username (optional when default is set)"
+    )
+    note_title: str = Field(..., description="Title of the note")
+    note_content: str = Field(default="", description="Content of the note")
+    category: str | None = Field(None, description="Category for organizing the note")
+
+
+class ListNotesArgs(BaseModel):
+    nextcloud_username: str | None = Field(
+        None, description="Nextcloud username (optional when default is set)"
+    )
+    limit: int = Field(
+        100, description="Maximum number of notes to return (default 100)"
+    )

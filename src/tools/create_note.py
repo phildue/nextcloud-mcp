@@ -1,67 +1,64 @@
 # create_note.py
 
 import requests
-from .common import MCPHandler
+from .models import CreateNoteArgs
+from .common import load_config, resolve_credentials
 
-class CreateNoteTool(MCPHandler):
-    def __init__(self, base_url: str, username: str, password: str):
-        """
-        Initialize the CreateNoteTool with authentication details.
 
-        Args:
-            base_url (str): Base URL of the Nextcloud instance
-            username (str): Username for authentication
-            password (str): Password for authentication
-        """
-        self.base_url = base_url
-        self.auth = (username, password)
-
-    def create_note_endpoint(self):
-        """Returns the API endpoint for creating notes."""
-        return f"{self.base_url}/index.php/apps/notes/api/v1/notes"
-
-    def create_note_request(self, note_title: str, note_content: str):
-        """Send HTTP POST request to create a note."""
-        payload = {
-            "title": note_title,
-            "content": note_content,
-        }
-        headers = {'Content-Type': 'application/json'}
-        return requests.post(
-            self.create_note_endpoint(), json=payload, auth=self.auth, headers=headers
+def create_note(args: CreateNoteArgs) -> dict:
+    """
+    Create a note in Nextcloud.
+    
+    Args:
+        args (CreateNoteArgs): Arguments containing note_title and note_content
+        
+    Returns:
+        dict: Response indicating success or failure with note_id if successful
+    """
+    if not args.note_title:
+        return {"success": False, "message": "Note title is required."}
+    
+    config = load_config()
+    username, app_password = resolve_credentials(config, args.nextcloud_username)
+    
+    base_url = config.base_url
+    
+    # Build the API endpoint for creating a note
+    create_endpoint = f"{base_url}/index.php/apps/notes/api/v1/notes"
+    
+    payload = {
+        "title": args.note_title,
+        "content": args.note_content,
+    }
+    
+    # Add category if provided
+    if args.category:
+        payload["category"] = args.category
+    
+    headers = {'Content-Type': 'application/json'}
+    
+    try:
+        response = requests.post(
+            create_endpoint,
+            json=payload,
+            auth=(username, app_password),
+            headers=headers,
+            timeout=10
         )
-
-    def handle(self, params):
-        """
-        Handle an MCP request to create a note.
-
-        Args:
-            params (dict): Parameters including `note_title` and `note_content`
-
-        Returns:
-            dict: A response indicating success or error details of the operation
-        """
-        note_title = params.get("note_title")
-        note_content = params.get("note_content")
-
-        if not note_title:
-            return {"success": False, "message": "Note title is required."}
-
-        try:
-            response = self.create_note_request(note_title, note_content)
-            if response.status_code == 201:
-                return {
-                    "success": True,
-                    "message": "Note created successfully.",
-                    "note_id": response.json().get("id", None)
-                }
-            else:
-                return {
-                    "success": False,
-                    "message": f"Failed to create note (HTTP {response.status_code}): {response.text}"
-                }
-        except Exception as e:
+        
+        if response.status_code in [200, 201]:
+            return {
+                "success": True,
+                "message": "Note created successfully.",
+                "note_id": response.json().get("id", None)
+            }
+        else:
             return {
                 "success": False,
-                "message": f"Error occurred: {str(e)}"
+                "message": f"Failed to create note (HTTP {response.status_code}): {response.text}"
             }
+    except Exception as e:
+        return {
+            "success": False,
+            "message": f"Error occurred: {str(e)}"
+        }

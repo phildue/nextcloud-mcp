@@ -1,15 +1,18 @@
-import os
-
 import respx
 
+from src.tools.common import NextcloudConfig
 from src.tools.models import CreateEventArgs
 from src.tools.create_event import create_calendar_event
 
 
 def test_create_calendar_event_requests() -> None:
-    os.environ["NEXTCLOUD_URL"] = "https://nextcloud.example.com"
-    os.environ["NEXTCLOUD_USERNAME"] = "alice"
-    os.environ["NEXTCLOUD_APP_PASSWORD"] = "app-password"
+    config = NextcloudConfig(
+        base_url="https://nextcloud.example.com",
+        default_timezone="UTC",
+        default_username="alice",
+        default_app_password="app-password",
+        user_app_passwords={},
+    )
 
     args = CreateEventArgs(
         calendar_name="Personal",
@@ -42,7 +45,10 @@ def test_create_calendar_event_requests() -> None:
           url__regex=r"/remote\.php/dav/calendars/alice/personal/.+\.ics$",
         ).respond(201, text="")
 
-        result = create_calendar_event(args)
+        from unittest.mock import patch
+
+        with patch("src.tools.create_event.load_config", return_value=config):
+            result = create_calendar_event(args)
 
         assert result.startswith("https://nextcloud.example.com/")
         assert put_route.called

@@ -4,10 +4,13 @@ from mcp import types
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
 
-from src.tools.models import CreateEventArgs, ListEventsArgs, DeleteEventArgs
+from src.tools.models import CreateEventArgs, ListEventsArgs, DeleteEventArgs, CreateNoteArgs, DeleteNoteArgs, ListNotesArgs
 from src.tools.create_event import create_calendar_event
 from src.tools.list_events import list_calendar_events
 from src.tools.delete_event import delete_calendar_event
+from src.tools.create_note import create_note
+from src.tools.delete_note import delete_note
+from src.tools.list_notes import list_notes
 
 server = Server("nextcloud-mcp")
 
@@ -65,6 +68,58 @@ async def list_tools() -> list[types.Tool]:
                 "required": ["event_url"],
             },
         ),
+        types.Tool(
+            name="create_note",
+            description="Create a note in Nextcloud.",
+            inputSchema=CreateNoteArgs.model_json_schema(),
+            outputSchema={
+                "type": "object",
+                "properties": {
+                    "success": {"type": "boolean", "description": "Whether the note was created successfully"},
+                    "message": {"type": "string", "description": "Status message"},
+                    "note_id": {"type": "integer", "description": "ID of the created note"},
+                },
+                "required": ["success", "message"],
+            },
+        ),
+        types.Tool(
+            name="list_notes",
+            description="List notes from Nextcloud.",
+            inputSchema=ListNotesArgs.model_json_schema(),
+            outputSchema={
+                "type": "object",
+                "properties": {
+                    "notes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "integer"},
+                                "title": {"type": "string"},
+                                "content": {"type": "string"},
+                                "category": {"type": "string"},
+                                "modified": {"type": "integer"},
+                            },
+                        },
+                        "description": "List of notes",
+                    }
+                },
+                "required": ["notes"],
+            },
+        ),
+        types.Tool(
+            name="delete_note",
+            description="Delete a note from Nextcloud.",
+            inputSchema=DeleteNoteArgs.model_json_schema(),
+            outputSchema={
+                "type": "object",
+                "properties": {
+                    "success": {"type": "boolean", "description": "Whether the note was deleted successfully"},
+                    "message": {"type": "string", "description": "Status message"},
+                },
+                "required": ["success", "message"],
+            },
+        ),
     ]
 
 
@@ -94,6 +149,31 @@ async def call_tool(name: str, arguments: dict) -> tuple[list[types.TextContent]
         return (
             [types.TextContent(type="text", text=f"Event deleted: {event_url}")],
             {"event_url": event_url},
+        )
+    elif name == "create_note":
+        args = CreateNoteArgs(**arguments)
+        result = create_note(args)
+        return (
+            [types.TextContent(type="text", text=result["message"])],
+            result,
+        )
+    elif name == "list_notes":
+        args = ListNotesArgs(**arguments)
+        notes = list_notes(args)
+        return (
+            [
+                types.TextContent(
+                    type="text", text=f"Found {len(notes)} notes"
+                )
+            ],
+            {"notes": notes},
+        )
+    elif name == "delete_note":
+        args = DeleteNoteArgs(**arguments)
+        result = delete_note(args)
+        return (
+            [types.TextContent(type="text", text=result["message"])],
+            result,
         )
     else:
         raise ValueError(f"Unknown tool: {name}")
